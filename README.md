@@ -27,16 +27,16 @@ Le projet contient deux fonctions principales :
 
 ---
 
-## Installation
+## ⚙️ Installation
 
 1. **Cloner le dépôt**
 
    ```bash
-   git clone https://github.com/ton-projet/hdro-pipeline.git
-   cd hdro-pipeline
+   git clone https://gitlab.com/ton_projet/hdro.git
+   cd hdro
    ```
 
-2. **Créer un environnement virtuel (optionnel mais recommandé)**
+2. **Créer un environnement virtuel**
 
    ```bash
    python -m venv venv
@@ -52,47 +52,91 @@ Le projet contient deux fonctions principales :
 
 ---
 
-## API Key
+## Configuration de l’API
 
-Pour utiliser l’API HDRO, tu dois :
+1. Crée un compte sur [https://hdrdata.org](https://hdrdata.org).
+2. Vérifie ton email et récupère ta **clé API**.
+3. Crée un fichier `.env` à la racine du projet :
 
-1. Créer un compte sur [https://hdrdata.org](https://hdrdata.org).
-2. Vérifier ton email.
-3. Récupérer ta **clé API** reçue par email.
-4. Remplacer `"TA_CLE_API"` par ta clé dans le script.
+```
+HDRO_API_KEY=TA_CLE_API
+```
+
+> **Ne jamais mettre `.env` dans Git**. Utilise `.gitignore` pour le protéger.
+
+4. Fournir un fichier `.env.example` pour ton équipe :
+
+```
+HDRO_API_KEY=VOTRE_CLE_API_ICI
+```
+
+* Après avoir cloné le dépôt, chaque membre de l’équipe doit copier `.env.example` en `.env` et y mettre sa propre clé API :
+
+```bash
+cp .env.example .env
+```
 
 ---
 
-## 🖥️ Exemple d’utilisation
+## Exemple d’utilisation
 
-Exemple pour extraire les données de **1990 à 2024** pour :
-
-* Sénégal (`SEN`)
-* Togo (`TGO`)
-* Bénin (`BEN`)
-* Burkina Faso (`BFA`)
+Extraction des données de **1990 à 2024** pour : Sénégal, Togo, Bénin, Burkina Faso :
 
 ```python
-if __name__ == "__main__":
-    api_key = "TA_CLE_API"  # Remplace par ta vraie clé API
-    countries = ["SEN", "TGO", "BEN", "BFA"]
-    years = list(range(1990, 2025))
-    
-    # Récupérer la liste des indicateurs
-    indicators_df = get_indicators(api_key)
-    indicators_df.to_csv("hdro_indicators.csv", index=False)
-    
-    # Récupérer les données
-    df_hdro = extraction_data_hdro(countries, years, api_key)
-    df_hdro.to_csv("hdro_data.csv", index=False)
+import pandas as pd
+import requests
+from dotenv import load_dotenv
+import os
+
+# Charger la clé API depuis .env
+load_dotenv()
+api_key = os.getenv("HDRO_API_KEY")
+
+# Fonctions
+def get_indicators(apikey):
+    url = f"https://hdrdata.org/api/Metadata/Indicators?apikey={apikey}"
+    response = requests.get(url)
+    response.raise_for_status()
+    return pd.json_normalize(response.json())
+
+def extraction_data_hdro(countries, years, apikey):
+    url = "https://hdrdata.org/api/CompositeIndices/query"
+    params = {
+        "apikey": apikey,
+        "countryOrAggregation": ",".join(countries),
+        "year": ",".join(map(str, years)),
+    }
+    response = requests.get(url, params=params)
+    response.raise_for_status()
+    return pd.json_normalize(response.json())
+
+# Utilisation
+countries = ["SEN", "TGO", "BEN", "BFA"]
+years = list(range(1990, 2025))
+
+# Récupérer la liste des indicateurs
+indicators_df = get_indicators(api_key)
+indicators_df.to_csv("hdro_indicators.csv", index=False)
+
+# Récupérer les données
+df_hdro = extraction_data_hdro(countries, years, api_key)
+df_hdro.to_csv("hdro_data.csv", index=False)
 ```
 
 ---
 
 ## Résultats attendus
 
-* **`hdro_indicators.csv`** : liste complète des indicateurs disponibles (code + description).
-* **`hdro_data.csv`** : données brutes pour tous les indicateurs des pays sélectionnés (1990–2024).
+1. **`hdro_indicators.csv`** → liste complète des indicateurs (code + description).
+2. **`hdro_data.csv`** → données des pays Sénégal, Togo, Bénin, Burkina Faso de 1990 à 2024.
+
+---
+
+## GitLab / Collaboration
+
+* `.env` est **ignoré** via `.gitignore`.
+* Les membres clonant le dépôt doivent **créer leur propre `.env`** à partir de `.env.example`.
+* Les CSV générés peuvent être ignorés ou versionnés selon le besoin.
 
 ---
 
@@ -102,4 +146,3 @@ if __name__ == "__main__":
 * Intégrer le pipeline dans un **dashboard interactif** (Streamlit, Dash).
 * Stocker les données dans une **base SQL** pour des analyses plus complexes.
 * Automatiser l’extraction régulière avec un **cron job / CI/CD**.
-
